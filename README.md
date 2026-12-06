@@ -15,6 +15,11 @@ scripts/generate-stage.py                                       regenerates the 
 scripts/verify.sh                                               re-emits and compares
 ```
 
+A group larger than 48 MiB is written in numbered parts,
+`<corpus>__<group>-<n>.yaml`, that share its group; a case too large for one
+part on its own is written one outcome per part. The parts stay under
+GitHub's file-size limits, and `verify.py` counts such a case once.
+
 ## The corpora
 
 The graded inputs live in third-party repositories, pinned in logifos-rs's

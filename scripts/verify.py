@@ -41,6 +41,7 @@ def main() -> int:
     manifest = json.loads(args.manifest.read_text())
     emitted_keys = set(manifest["sha256"])
     checked = set()
+    counted = set()
     rows = 0
     outcomes = 0
     fonts = set()
@@ -48,7 +49,10 @@ def main() -> int:
         document = yaml.safe_load(payload_path.read_text())
         corpus = document["group"].split("/", 1)[0]
         for case in document["cases"]:
-            rows += 1
+            # A case too large for one payload is written one outcome per part.
+            if (corpus, case["id"]) not in counted:
+                counted.add((corpus, case["id"]))
+                rows += 1
             flattened = f"{case['id'].replace('/', '__')}.svg"
             for outcome in case["outcomes"]:
                 outcomes += 1
