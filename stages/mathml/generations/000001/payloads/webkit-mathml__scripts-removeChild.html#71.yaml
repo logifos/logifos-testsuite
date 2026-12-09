@@ -3,7 +3,7 @@ schema: logifos-testsuite/render/2
 group: webkit-mathml/scripts-removeChild.html#71
 description: Desired renders for webkit-mathml scripts-removeChild.html#71 rows.
 input_format: mathml
-engine_version: 0.1.0
+engine_version: 0.1.1
 fonts:
 - cambria-math
 - stix-two-math

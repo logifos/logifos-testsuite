@@ -3,7 +3,7 @@ schema: logifos-testsuite/render/2
 group: plurimath-testsuite/partial-render
 description: Desired renders for plurimath-testsuite partial-render rows.
 input_format: mathml
-engine_version: 0.1.0
+engine_version: 0.1.1
 fonts:
 - cambria-math
 - stix-two-math
