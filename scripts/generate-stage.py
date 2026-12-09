@@ -199,6 +199,9 @@ def grading_fonts(rs_dir: pathlib.Path, manifest: dict) -> list:
 
 def payload_stem(corpus: str, case_id: str) -> str:
     """The group file name for a case id (the corpus's own grouping)."""
+    if corpus == "katex-wire":
+        # The derived corpus's manifest carries one payload per case.
+        return case_id.replace("/", "__")
     if corpus == "plurimath-testsuite":
         # 000001/fractions/mathml-fractions-001 -> fractions
         return case_id.split("/")[1]
@@ -218,6 +221,16 @@ def corpus_revisions(reference: pathlib.Path) -> dict:
 
 def case_input(corpus_dir: pathlib.Path, corpus: str, case_id: str, payload_cache: dict):
     """The row's MathML input bytes, from the corpus's own layout."""
+    if corpus == "katex-wire":
+        # The row's input is the KaTeX LaTeX source the conversion carried:
+        # the katex corpus extraction writes derived/<name>.tex, the case
+        # id's / flattened to __. The derived corpus lives beside the katex
+        # one under the engine's corpus/reference.
+        name = case_id.removeprefix("ss_data/")
+        path = (
+            corpus_dir.parent / "katex" / "derived" / f"{name.replace('/', '__')}.tex"
+        )
+        return path.read_text() if path.is_file() else None
     if corpus == "plurimath-testsuite":
         # <generation>/<payload>/<case-id>
         generation, payload, case = case_id.split("/", 2)
