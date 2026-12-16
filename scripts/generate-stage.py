@@ -130,7 +130,7 @@ def main() -> int:
                     "schema": "logifos-testsuite/render/2",
                     "group": f"{corpus}/{group}",
                     "description": f"Desired renders for {corpus} {group} rows.",
-                    "input_format": "mathml",
+                    "input_format": "latex" if corpus == "katex" else "mathml",
                     "engine_version": manifest["engine_version"],
                     "fonts": [font["id"] for font in fonts],
                     "cases": chunk,
@@ -220,16 +220,15 @@ def corpus_revisions(reference: pathlib.Path) -> dict:
 
 
 def case_input(corpus_dir: pathlib.Path, corpus: str, case_id: str, payload_cache: dict):
-    """The row's MathML input bytes, from the corpus's own layout."""
-    if corpus == "katex-wire":
-        # The row's input is the KaTeX LaTeX source the conversion carried:
-        # the katex corpus extraction writes derived/<name>.tex, the case
-        # id's / flattened to __. The derived corpus lives beside the katex
-        # one under the engine's corpus/reference.
+    """The row's source input bytes, from the corpus's own layout."""
+    if corpus in ("katex", "katex-wire"):
+        # The row's input is the KaTeX LaTeX source: the katex corpus
+        # extraction writes derived/<name>.tex, the case id's / flattened
+        # to __. The katex-wire corpus lives beside the katex one under the
+        # engine's corpus/reference.
         name = case_id.removeprefix("ss_data/")
-        path = (
-            corpus_dir.parent / "katex" / "derived" / f"{name.replace('/', '__')}.tex"
-        )
+        root = corpus_dir.parent / "katex" if corpus == "katex-wire" else corpus_dir
+        path = root / "derived" / f"{name.replace('/', '__')}.tex"
         return path.read_text() if path.is_file() else None
     if corpus == "plurimath-testsuite":
         # <generation>/<payload>/<case-id>
