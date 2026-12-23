@@ -78,6 +78,16 @@ change that justifies the diff, in a reviewed pull request.
 LOGIFOS_RS_DIR=../logifos-rs ./scripts/verify.sh
 ```
 
+`.github/workflows/verify.yml` runs the same verification on demand
+(`workflow_dispatch`, with an optional logifos-rs revision, `main` by
+default): it fetches the corpora and the grading fonts into the engine
+checkout — Cambria Math through fontist, STIX Two Math and the corpora
+through `scripts/fetch-reference-corpus.sh` — writes the katex corpus
+manifest (a katex-only reference replay), builds the pinned plurimath-rs
+facade and exports the derived `katex-wire` corpus
+(`scripts/export-formula-wire.py`), then reports whether the pinned stage
+still matches.
+
 ## Provenance
 
 Each generation's `provenance.yaml` records the engine version, every

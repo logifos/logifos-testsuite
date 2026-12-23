@@ -1,0 +1,118 @@
+---
+name: Verify
+
+# The manual verifier of the pinned stage: re-emits every corpus render with
+# a logifos-rs checkout and compares against the committed YAML outcomes
+# (scripts/verify.sh). Dispatch-only: the corpora and grading fonts are
+# fetched on demand, and the emission over the whole corpus is slow.
+on:
+  workflow_dispatch:
+    inputs:
+      engine_revision:
+        description: The logifos-rs revision to verify against (main by default)
+        required: false
+        default: main
+  # A change to this workflow proves itself on its own pull request.
+  pull_request:
+    paths:
+      - .github/workflows/verify.yml
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+jobs:
+  verify:
+    name: Verify the pinned stage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: logifos/logifos-rs
+          ref: ${{ inputs.engine_revision }}
+          path: logifos-rs
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: logifos-rs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the stage verifier's PyYAML
+        run: python3 -m pip install pyyaml
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      # Cambria Math rides fontist (Microsoft's face); the corpus script
+      # refuses a fontist font it cannot verify in place.
+      - name: Fetch Cambria Math with fontist
+        run: |
+          gem install fontist --no-document
+          fontist install cambria --confirm-license
+          face=$(find "$HOME/.fontist" -name cambria.ttc -print -quit)
+          test -n "$face"
+          mkdir -p logifos-rs/corpus/fonts/cambria-math
+          cp "$face" logifos-rs/corpus/fonts/cambria-math/cambria.ttc
+
+      - name: Fetch the corpora and the STIX Two Math face
+        run: bash logifos-rs/scripts/fetch-reference-corpus.sh
+
+      # The export reads the katex corpus manifest, which the reference
+      # replay writes while grading a fetched corpus; limit the replay to
+      # the katex source (the derived katex-wire entry is produced after).
+      - name: Write the katex corpus manifest
+        working-directory: logifos-rs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          path = pathlib.Path('corpus/reference/sources.json')
+          data = json.loads(path.read_text())
+          data['sources'] = [s for s in data['sources'] if s.get('id') == 'katex']
+          path.write_text(json.dumps(data, indent=2) + '\n')
+          PY
+          cargo run --release -p logifos-corpus -- --reference > "$RUNNER_TEMP/katex-report.json"
+          git checkout -- corpus/reference/sources.json
+
+      - name: Check out the pinned plurimath-rs conversion boundary
+        uses: actions/checkout@v7
+        with:
+          repository: plurimath/plurimath-rs
+          ref: 1b814417eca56434b3b47762617217d9a6b80475
+          path: plurimath-rs
+
+      - name: Cache the plurimath-rs build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plurimath-rs
+
+      - name: Build the plurimath facade
+        run: cargo build --release -p plurimath-facade
+        working-directory: plurimath-rs
+
+      # katex-wire is derived (rs#94): the katex corpus carried through
+      # plurimath's facade, so the fetch script skips it and the export
+      # produces it here.
+      - name: Export the katex-wire corpus
+        run: |
+          facade=$(find "$PWD/plurimath-rs/target/release" -maxdepth 1 -name 'libplurimath_facade.so' -print -quit)
+          test -n "$facade"
+          python3 logifos-rs/scripts/export-formula-wire.py \
+            --facade "$facade" --plurimath-rs "$PWD/plurimath-rs" \
+            --out logifos-rs/corpus/reference/katex-wire
+
+      - name: Emit and verify the pinned stage
+        run: LOGIFOS_RS_DIR="$PWD/logifos-rs" ./scripts/verify.sh
