@@ -62,7 +62,7 @@ jobs:
       - name: Fetch Cambria Math with fontist
         run: |
           gem install fontist --no-document
-          fontist download cambria --confirm-license
+          fontist install cambria --confirm-license
           face=$(find "$HOME/.fontist" -name cambria.ttc -print -quit)
           test -n "$face"
           mkdir -p logifos-rs/corpus/fonts/cambria-math
