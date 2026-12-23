@@ -71,5 +71,32 @@ jobs:
       - name: Fetch the corpora and the STIX Two Math face
         run: bash logifos-rs/scripts/fetch-reference-corpus.sh
 
+      - name: Check out the pinned plurimath-rs conversion boundary
+        uses: actions/checkout@v7
+        with:
+          repository: plurimath/plurimath-rs
+          ref: 1b814417eca56434b3b47762617217d9a6b80475
+          path: plurimath-rs
+
+      - name: Cache the plurimath-rs build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plurimath-rs
+
+      - name: Build the plurimath facade
+        run: cargo build --release -p plurimath-facade
+        working-directory: plurimath-rs
+
+      # katex-wire is derived (rs#94): the katex corpus carried through
+      # plurimath's facade, so the fetch script skips it and the export
+      # produces it here.
+      - name: Export the katex-wire corpus
+        run: |
+          facade=$(find "$PWD/plurimath-rs/target/release" -maxdepth 1 -name 'libplurimath_facade.*' -print -quit)
+          test -n "$facade"
+          python3 logifos-rs/scripts/export-formula-wire.py \
+            --facade "$facade" --plurimath-rs "$PWD/plurimath-rs" \
+            --out logifos-rs/corpus/reference/katex-wire
+
       - name: Emit and verify the pinned stage
         run: LOGIFOS_RS_DIR="$PWD/logifos-rs" ./scripts/verify.sh
