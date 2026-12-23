@@ -71,6 +71,12 @@ jobs:
       - name: Fetch the corpora and the STIX Two Math face
         run: bash logifos-rs/scripts/fetch-reference-corpus.sh
 
+      # The export reads the katex corpus manifest, which the reference
+      # replay writes while grading the fetched corpora.
+      - name: Write the reference manifests
+        run: cargo run --release -p logifos-corpus -- --reference > "$RUNNER_TEMP/reference-report.json"
+        working-directory: logifos-rs
+
       - name: Check out the pinned plurimath-rs conversion boundary
         uses: actions/checkout@v7
         with:
