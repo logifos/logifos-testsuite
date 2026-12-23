@@ -72,10 +72,20 @@ jobs:
         run: bash logifos-rs/scripts/fetch-reference-corpus.sh
 
       # The export reads the katex corpus manifest, which the reference
-      # replay writes while grading the fetched corpora.
-      - name: Write the reference manifests
-        run: cargo run --release -p logifos-corpus -- --reference > "$RUNNER_TEMP/reference-report.json"
+      # replay writes while grading a fetched corpus; limit the replay to
+      # the katex source (the derived katex-wire entry is produced after).
+      - name: Write the katex corpus manifest
         working-directory: logifos-rs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          path = pathlib.Path('corpus/reference/sources.json')
+          data = json.loads(path.read_text())
+          data['sources'] = [s for s in data['sources'] if s.get('id') == 'katex']
+          path.write_text(json.dumps(data, indent=2) + '\n')
+          PY
+          cargo run --release -p logifos-corpus -- --reference > "$RUNNER_TEMP/katex-report.json"
+          git checkout -- corpus/reference/sources.json
 
       - name: Check out the pinned plurimath-rs conversion boundary
         uses: actions/checkout@v7

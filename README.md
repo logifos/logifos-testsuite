@@ -82,10 +82,11 @@ LOGIFOS_RS_DIR=../logifos-rs ./scripts/verify.sh
 (`workflow_dispatch`, with an optional logifos-rs revision, `main` by
 default): it fetches the corpora and the grading fonts into the engine
 checkout — Cambria Math through fontist, STIX Two Math and the corpora
-through `scripts/fetch-reference-corpus.sh` — writes the reference manifests
-(the corpus replay), builds the pinned plurimath-rs facade and exports the
-derived `katex-wire` corpus (`scripts/export-formula-wire.py`), then reports
-whether the pinned stage still matches.
+through `scripts/fetch-reference-corpus.sh` — writes the katex corpus
+manifest (a katex-only reference replay), builds the pinned plurimath-rs
+facade and exports the derived `katex-wire` corpus
+(`scripts/export-formula-wire.py`), then reports whether the pinned stage
+still matches.
 
 ## Provenance
 
