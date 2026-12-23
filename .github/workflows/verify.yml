@@ -1,0 +1,75 @@
+---
+name: Verify
+
+# The manual verifier of the pinned stage: re-emits every corpus render with
+# a logifos-rs checkout and compares against the committed YAML outcomes
+# (scripts/verify.sh). Dispatch-only: the corpora and grading fonts are
+# fetched on demand, and the emission over the whole corpus is slow.
+on:
+  workflow_dispatch:
+    inputs:
+      engine_revision:
+        description: The logifos-rs revision to verify against (main by default)
+        required: false
+        default: main
+  # A change to this workflow proves itself on its own pull request.
+  pull_request:
+    paths:
+      - .github/workflows/verify.yml
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+jobs:
+  verify:
+    name: Verify the pinned stage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: logifos/logifos-rs
+          ref: ${{ inputs.engine_revision }}
+          path: logifos-rs
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: logifos-rs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the stage verifier's PyYAML
+        run: python3 -m pip install pyyaml
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      # Cambria Math rides fontist (Microsoft's face); the corpus script
+      # refuses a fontist font it cannot verify in place.
+      - name: Fetch Cambria Math with fontist
+        run: |
+          gem install fontist --no-document
+          fontist download cambria --confirm-license
+          face=$(find "$HOME/.fontist" -name cambria.ttc -print -quit)
+          test -n "$face"
+          mkdir -p logifos-rs/corpus/fonts/cambria-math
+          cp "$face" logifos-rs/corpus/fonts/cambria-math/cambria.ttc
+
+      - name: Fetch the corpora and the STIX Two Math face
+        run: bash logifos-rs/scripts/fetch-reference-corpus.sh
+
+      - name: Emit and verify the pinned stage
+        run: LOGIFOS_RS_DIR="$PWD/logifos-rs" ./scripts/verify.sh
