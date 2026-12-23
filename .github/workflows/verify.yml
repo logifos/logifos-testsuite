@@ -92,7 +92,7 @@ jobs:
       # produces it here.
       - name: Export the katex-wire corpus
         run: |
-          facade=$(find "$PWD/plurimath-rs/target/release" -maxdepth 1 -name 'libplurimath_facade.*' -print -quit)
+          facade=$(find "$PWD/plurimath-rs/target/release" -maxdepth 1 -name 'libplurimath_facade.so' -print -quit)
           test -n "$facade"
           python3 logifos-rs/scripts/export-formula-wire.py \
             --facade "$facade" --plurimath-rs "$PWD/plurimath-rs" \
